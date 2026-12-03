@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DeepSeek Chat</title>
+<style>
+:root{color-scheme:dark;--bg:#101114;--panel:#191b20;--line:#2b2e36;--muted:#9ba1ad;--text:#eef0f4;--accent:#6d8cff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
+.app{max-width:900px;margin:auto;height:100dvh;display:flex;flex-direction:column;padding:0 18px}
+header{height:66px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}
+.brand{font-weight:700;font-size:17px}.tag{color:var(--muted);font-size:12px}
+#chat{flex:1;overflow:auto;padding:24px 0;display:flex;flex-direction:column;gap:18px}
+.msg{max-width:85%;padding:13px 16px;border-radius:16px;white-space:pre-wrap;overflow-wrap:anywhere}
+.user{align-self:flex-end;background:#28334f}.assistant{align-self:flex-start;background:var(--panel);border:1px solid var(--line)}
+.welcome{margin:auto;text-align:center;color:var(--muted)}.welcome h1{color:var(--text);font-size:27px}
+form{padding:14px 0 20px;border-top:1px solid var(--line)}
+.controls{display:flex;gap:9px;margin-bottom:9px;align-items:center}
+select,button,textarea{font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:10px}
+select{padding:8px 10px}button{padding:9px 15px;cursor:pointer}button.primary{background:var(--accent);border-color:var(--accent);font-weight:600}
+.composer{display:flex;gap:10px;align-items:flex-end}textarea{flex:1;resize:none;min-height:54px;max-height:180px;padding:13px}
+.note{font-size:12px;color:var(--muted);margin-top:8px}
+.status{font-size:12px;color:var(--muted);margin-left:auto}
+@media(max-width:600px){.app{padding:0 12px}.msg{max-width:94%}.composer{align-items:stretch}button.primary{padding:8px 12px}}
+</style></head>
+<body><div class="app">
+<header><div><div class="brand">DeepSeek Chat</div><div class="tag">你的个人 AI 聊天入口</div></div><div class="tag">API 由你的服务器安全调用</div></header>
+<main id="chat"><div class="welcome"><h1>有什么可以帮你？</h1><div>由 DeepSeek API 提供回答</div></div></main>
+<form id="form">
+<div class="controls">
+<select id="model" aria-label="模型"><option value="deepseek-flash">DeepSeek Flash</option><option value="deepseek-v4-pro">DeepSeek V4 Pro</option></select>
+<label class="tag"><input type="checkbox" id="thinking"> 深度思考</label>
+<span class="status" id="status">就绪</span>
+</div>
+<div class="composer"><textarea id="prompt" placeholder="给 DeepSeek 发送消息…（Enter 发送，Shift+Enter 换行）"></textarea><button class="primary" id="send">发送</button></div>
+<div class="note">请勿在聊天内容中发送密码、API Key 或其他敏感信息。API Key 保存在部署平台的环境变量中，不会发送到浏览器。</div>
+</form></div>
+<script>
+const chat=document.querySelector('#chat'),form=document.querySelector('#form'),promptBox=document.querySelector('#prompt'),send=document.querySelector('#send'),statusEl=document.querySelector('#status');
+let history=[];
+function add(role,text){const w=document.querySelector('.welcome');if(w)w.remove();const d=document.createElement('div');d.className='msg '+role;d.textContent=text;chat.appendChild(d);chat.scrollTop=chat.scrollHeight;return d}
+form.addEventListener('submit',async e=>{
+ e.preventDefault();const text=promptBox.value.trim();if(!text)return;
+ promptBox.value='';add('user',text);history.push({role:'user',content:text});
+ send.disabled=true;statusEl.textContent='DeepSeek 正在思考…';const bubble=add('assistant','');
+ try{
+  const res=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:history,model:document.querySelector('#model').value,thinking:document.querySelector('#thinking').checked})});
+  const data=await res.json();if(!res.ok)throw new Error(data.error||'请求失败');
+  bubble.textContent=data.reply||'(没有返回内容)';history.push({role:'assistant',content:data.reply||''});statusEl.textContent='已完成';
+ }catch(err){bubble.textContent='调用失败：'+err.message;history.pop();statusEl.textContent='出错了'}
+ finally{send.disabled=false;promptBox.focus()}
+});
+promptBox.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();form.requestSubmit()}});
+</script></body></html>
